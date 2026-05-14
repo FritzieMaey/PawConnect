@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "333036537196",
+    "project_id": "pawconnect-ac096",
+    "storage_bucket": "pawconnect-ac096.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:333036537196:android:a1e289987fedef17661f49",
+        "android_client_info": {
+          "package_name": "com.company.pawconnect"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "333036537196-ridjtettjdt0pe5f17654t6l1vr8mm2e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.company.pawconnect",
+            "certificate_hash": "a35a12516aa54239f08adbd8bcd653bbc3871c13"
+          }
+        },
+        {
+          "client_id": "333036537196-ppo1n5g893uimpfv0uatluq3oktigadl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDsCelpGNBWyoHl_nZHmiF3RszrkoPd084"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "333036537196-ppo1n5g893uimpfv0uatluq3oktigadl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
