@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'constants/colors.dart';
 import 'pages/login_page.dart';
-import 'pages/home_page.dart';
 import 'pages/settings_page.dart';
+import 'pages/splash_page.dart';
 import 'services/auth_service.dart';
 import 'services/notification_service.dart';
 
@@ -83,6 +83,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
       );
     }
 
-    return _isAuthenticated ? const HomePage() : const LoginPage();
+    return _isAuthenticated ? const SplashScreen() : const LoginPage();
   }
 }

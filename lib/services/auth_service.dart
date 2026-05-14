@@ -47,9 +47,9 @@ class AuthService {
       return {'success': true, 'message': 'Account created successfully', 'user': user};
     } on FirebaseAuthException catch (e) {
       String msg = 'Registration failed';
-      if (e.code == 'email-already-in-use') msg = 'Email already registered';
-      else if (e.code == 'weak-password') msg = 'Password is too weak';
-      else if (e.code == 'invalid-email') msg = 'Invalid email';
+      if (e.code == 'email-already-in-use') { msg = 'Email already registered'; }
+      else if (e.code == 'weak-password') { msg = 'Password is too weak'; }
+      else if (e.code == 'invalid-email') { msg = 'Invalid email'; }
       return {'success': false, 'message': msg};
     } catch (e) {
       return {'success': false, 'message': 'Registration failed: $e'};
@@ -86,10 +86,10 @@ class AuthService {
       return {'success': true, 'message': 'Login successful', 'user': user};
     } on FirebaseAuthException catch (e) {
       String msg = 'Login failed';
-      if (e.code == 'user-not-found') msg = 'No account found with this email';
-      else if (e.code == 'wrong-password') msg = 'Invalid email or password';
-      else if (e.code == 'invalid-credential') msg = 'Invalid email or password';
-      else if (e.code == 'invalid-email') msg = 'Invalid email';
+      if (e.code == 'user-not-found') { msg = 'No account found with this email'; }
+      else if (e.code == 'wrong-password') { msg = 'Invalid email or password'; }
+      else if (e.code == 'invalid-credential') { msg = 'Invalid email or password'; }
+      else if (e.code == 'invalid-email') { msg = 'Invalid email'; }
       return {'success': false, 'message': msg};
     } catch (e) {
       return {'success': false, 'message': 'Login failed: $e'};
@@ -184,8 +184,8 @@ class AuthService {
       return {'success': true, 'message': 'Password reset email sent. Check your inbox.'};
     } on FirebaseAuthException catch (e) {
       String msg = 'Reset failed';
-      if (e.code == 'user-not-found') msg = 'No account found with this email';
-      else if (e.code == 'invalid-email') msg = 'Invalid email';
+      if (e.code == 'user-not-found') { msg = 'No account found with this email'; }
+      else if (e.code == 'invalid-email') { msg = 'Invalid email'; }
       return {'success': false, 'message': msg};
     } catch (e) {
       return {'success': false, 'message': 'Reset failed: $e'};
