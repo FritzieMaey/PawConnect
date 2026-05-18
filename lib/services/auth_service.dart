@@ -1,42 +1,16 @@
-import 'local_storage_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/user.dart' as app_user;
 
+DateTime _parseDateTime(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return DateTime.now();
+}
+
 class AuthService {
-  final LocalStorageService _storage = LocalStorageService();
-  static bool _seeded = false;
-
-  String _generateUserId() {
-    return 'user_${DateTime.now().millisecondsSinceEpoch}_${DateTime.now().microsecond}';
-  }
-
-  DateTime _parseDateTime(dynamic value) {
-    if (value is String) {
-      return DateTime.tryParse(value) ?? DateTime.now();
-    }
-    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
-    return DateTime.now();
-  }
-
-  Future<void> _seedAdminIfNeeded() async {
-    if (_seeded) return;
-    _seeded = true;
-    final users = await _storage.getUsers();
-    final hasAdmin = users.any((u) => u['role'] == 'admin');
-    if (!hasAdmin) {
-      final now = DateTime.now();
-      users.add({
-        'id': 'admin_001',
-        'email': 'admin@pawconnect.com',
-        'name': 'Admin',
-        'password': 'admin123',
-        'phone': '09123456789',
-        'address': 'PawConnect HQ',
-        'role': 'admin',
-        'createdAt': now.toIso8601String(),
-      });
-      await _storage.saveUsers(users);
-    }
-  }
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   Future<Map<String, dynamic>> register({
     required String name,
@@ -51,37 +25,32 @@ class AuthService {
         return {'success': false, 'message': 'Password must be at least 8 characters'};
       }
 
-      await _seedAdminIfNeeded();
-      final users = await _storage.getUsers();
-      final existingUser = users.any((u) => u['email'] == email);
-      if (existingUser) {
-        return {'success': false, 'message': 'Email already registered'};
-      }
-
-      final userId = _generateUserId();
-      final now = DateTime.now();
-      final newUser = app_user.User(
-        id: userId,
+      final cred = await _auth.createUserWithEmailAndPassword(
         email: email,
-        name: name,
-        role: 'user',
-        createdAt: now,
+        password: password,
       );
 
-      final userData = {
-        'id': userId,
-        'email': email,
-        'name': name,
-        'password': password,
-        'role': 'user',
-        'createdAt': now.toIso8601String(),
-      };
+      final user = app_user.User(
+        id: cred.user!.uid,
+        email: email,
+        name: name,
+        createdAt: DateTime.now(),
+      );
 
-      users.add(userData);
-      await _storage.saveUsers(users);
-      await _storage.setCurrentUserId(userId);
+      try {
+        await _firestore.collection('users').doc(cred.user!.uid).set(user.toMap());
+      } catch (_) {
+        await cred.user!.delete();
+        rethrow;
+      }
 
-      return {'success': true, 'message': 'Account created successfully', 'user': newUser};
+      return {'success': true, 'message': 'Account created successfully', 'user': user};
+    } on FirebaseAuthException catch (e) {
+      String msg = 'Registration failed';
+      if (e.code == 'email-already-in-use') { msg = 'Email already registered'; }
+      else if (e.code == 'weak-password') { msg = 'Password is too weak'; }
+      else if (e.code == 'invalid-email') { msg = 'Invalid email'; }
+      return {'success': false, 'message': msg};
     } catch (e) {
       return {'success': false, 'message': 'Registration failed: $e'};
     }
@@ -96,30 +65,32 @@ class AuthService {
         return {'success': false, 'message': 'Email and password required'};
       }
 
-      await _seedAdminIfNeeded();
-      final users = await _storage.getUsers();
-      final userMap = users.firstWhere(
-        (u) => u['email'] == email && u['password'] == password,
-        orElse: () => <String, dynamic>{},
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
       );
 
-      if (userMap.isEmpty) {
-        return {'success': false, 'message': 'Invalid email or password'};
-      }
-
+      final doc = await _firestore.collection('users').doc(cred.user!.uid).get();
+      final userData = doc.data();
       final user = app_user.User(
-        id: userMap['id'] as String,
-        email: userMap['email'] as String,
-        name: userMap['name'] as String,
-        phone: userMap['phone'] as String?,
-        address: userMap['address'] as String?,
-        role: userMap['role'] as String? ?? 'user',
-        createdAt: _parseDateTime(userMap['createdAt']),
+        id: cred.user!.uid,
+        email: email,
+        name: userData?['name'] ?? '',
+        phone: userData?['phone'],
+        address: userData?['address'],
+        createdAt: userData?['createdAt'] != null
+            ? _parseDateTime(userData!['createdAt']!)
+            : DateTime.now(),
       );
-
-      await _storage.setCurrentUserId(user.id);
 
       return {'success': true, 'message': 'Login successful', 'user': user};
+    } on FirebaseAuthException catch (e) {
+      String msg = 'Login failed';
+      if (e.code == 'user-not-found') { msg = 'No account found with this email'; }
+      else if (e.code == 'wrong-password') { msg = 'Invalid email or password'; }
+      else if (e.code == 'invalid-credential') { msg = 'Invalid email or password'; }
+      else if (e.code == 'invalid-email') { msg = 'Invalid email'; }
+      return {'success': false, 'message': msg};
     } catch (e) {
       return {'success': false, 'message': 'Login failed: $e'};
     }
@@ -127,22 +98,18 @@ class AuthService {
 
   Future<app_user.User?> getUserData(String userId) async {
     try {
-      await _seedAdminIfNeeded();
-      final users = await _storage.getUsers();
-      final userMap = users.firstWhere(
-        (u) => u['id'] == userId,
-        orElse: () => <String, dynamic>{},
-      );
-      if (userMap.isEmpty) return null;
-
+      final doc = await _firestore.collection('users').doc(userId).get();
+      if (!doc.exists) return null;
+      final data = doc.data()!;
       return app_user.User(
-        id: userMap['id'] as String,
-        email: userMap['email'] as String? ?? '',
-        name: userMap['name'] as String? ?? '',
-        phone: userMap['phone'] as String?,
-        address: userMap['address'] as String?,
-        role: userMap['role'] as String? ?? 'user',
-        createdAt: _parseDateTime(userMap['createdAt']),
+        id: doc.id,
+        email: data['email'] ?? '',
+        name: data['name'] ?? '',
+        phone: data['phone'],
+        address: data['address'],
+        createdAt: data['createdAt'] != null
+            ? _parseDateTime(data['createdAt']!)
+            : DateTime.now(),
       );
     } catch (_) {
       return null;
@@ -150,9 +117,9 @@ class AuthService {
   }
 
   Future<app_user.User?> getCurrentUser() async {
-    final userId = await _storage.getCurrentUserId();
-    if (userId == null) return null;
-    return getUserData(userId);
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    return getUserData(user.uid);
   }
 
   Future<Map<String, dynamic>> updateUser({
@@ -162,18 +129,12 @@ class AuthService {
     String? address,
   }) async {
     try {
-      final users = await _storage.getUsers();
-      final index = users.indexWhere((u) => u['id'] == userId);
-      if (index == -1) {
-        return {'success': false, 'message': 'User not found'};
-      }
-
-      users[index]['name'] = name;
-      if (phone != null) users[index]['phone'] = phone;
-      if (address != null) users[index]['address'] = address;
-      users[index]['updatedAt'] = DateTime.now().toIso8601String();
-
-      await _storage.saveUsers(users);
+      await _firestore.collection('users').doc(userId).update({
+        'name': name,
+        'phone': phone,
+        'address': address,
+        'updatedAt': DateTime.now(),
+      });
       return {'success': true, 'message': 'Profile updated successfully'};
     } catch (e) {
       return {'success': false, 'message': 'Update failed: $e'};
@@ -182,84 +143,50 @@ class AuthService {
 
   Future<Map<String, dynamic>> deleteAccount(String userId) async {
     try {
-      final users = await _storage.getUsers();
-      users.removeWhere((u) => u['id'] == userId);
-      await _storage.saveUsers(users);
-      await _storage.setCurrentUserId(null);
+      await _auth.currentUser?.delete();
+      await _firestore.collection('users').doc(userId).delete();
       return {'success': true, 'message': 'Account deleted successfully'};
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        return {'success': false, 'message': 'Please log out and log back in before deleting your account'};
+      }
+      return {'success': false, 'message': 'Delete failed: ${e.message}'};
     } catch (e) {
       return {'success': false, 'message': 'Delete failed: $e'};
     }
   }
 
   Future<void> logout() async {
-    await _storage.setCurrentUserId(null);
+    await _auth.signOut();
   }
 
   Future<bool> isLoggedIn() async {
-    final userId = await _storage.getCurrentUserId();
-    return userId != null;
+    return _auth.currentUser != null;
   }
 
   Future<Map<String, dynamic>?> getUserDataByEmail(String email) async {
     try {
-      final users = await _storage.getUsers();
-      final userMap = users.firstWhere(
-        (u) => u['email'] == email,
-        orElse: () => <String, dynamic>{},
-      );
-      return userMap.isEmpty ? null : userMap;
+      final query = await _firestore
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .limit(1)
+          .get();
+      if (query.docs.isEmpty) return null;
+      return query.docs.first.data();
     } catch (_) {
       return null;
     }
   }
 
-  Future<List<Map<String, dynamic>>> getAllUsers() async {
-    final users = await _storage.getUsers();
-    return users;
-  }
-
-  Future<Map<String, dynamic>> updateUserRole({
-    required String userId,
-    required String newRole,
-  }) async {
-    try {
-      final users = await _storage.getUsers();
-      final index = users.indexWhere((u) => u['id'] == userId);
-      if (index == -1) {
-        return {'success': false, 'message': 'User not found'};
-      }
-      users[index]['role'] = newRole;
-      await _storage.saveUsers(users);
-      return {'success': true, 'message': 'User role updated to $newRole'};
-    } catch (e) {
-      return {'success': false, 'message': 'Update failed: $e'};
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> getAllPetsForAdmin() async {
-    return await _storage.getPets();
-  }
-
-  Future<Map<String, dynamic>> deleteAnyPet(String petId) async {
-    try {
-      final pets = await _storage.getPets();
-      pets.removeWhere((p) => p['id'] == petId);
-      await _storage.savePets(pets);
-      return {'success': true, 'message': 'Pet deleted by admin'};
-    } catch (e) {
-      return {'success': false, 'message': 'Delete failed: $e'};
-    }
-  }
-
   Future<Map<String, dynamic>> resetPassword(String email) async {
     try {
-      final users = await _storage.getUsers();
-      final index = users.indexWhere((u) => u['email'] == email);
-      if (index == -1) {
-        return {'success': false, 'message': 'No account found with this email'};
-      }
-      return {'success': true, 'message': 'Password reset functionality not available in local mode. Please contact support.'};
+      await _auth.sendPasswordResetEmail(email: email);
+      return {'success': true, 'message': 'Password reset email sent. Check your inbox.'};
+    } on FirebaseAuthException catch (e) {
+      String msg = 'Reset failed';
+      if (e.code == 'user-not-found') { msg = 'No account found with this email'; }
+      else if (e.code == 'invalid-email') { msg = 'Invalid email'; }
+      return {'success': false, 'message': msg};
     } catch (e) {
       return {'success': false, 'message': 'Reset failed: $e'};
     }

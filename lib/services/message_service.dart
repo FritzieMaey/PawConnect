@@ -1,9 +1,10 @@
-import 'local_storage_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/message.dart';
 import 'notification_service.dart';
 
 class MessageService {
-  final LocalStorageService _storage = LocalStorageService();
+  final CollectionReference _messagesRef =
+      FirebaseFirestore.instance.collection('messages');
 
   String _conversationId(String userAId, String userBId, String petName) {
     final ids = [userAId, userBId]..sort();
@@ -16,45 +17,44 @@ class MessageService {
     String petName,
   ) async {
     final conversationId = _conversationId(currentUserId, otherUserId, petName);
-    final messages = await _storage.getMessages();
-    final conversationMessages = messages
-        .where((m) => m['conversationId'] == conversationId)
-        .toList();
-    conversationMessages.sort((a, b) => (a['timestamp'] as String).compareTo(b['timestamp'] as String));
-    return conversationMessages.map((m) => Message.fromMap(m)).toList();
+    final snapshot = await _messagesRef
+        .where('conversationId', isEqualTo: conversationId)
+        .orderBy('timestamp', descending: false)
+        .get();
+    return snapshot.docs.map((doc) => Message.fromMap(doc.data() as Map<String, dynamic>)).toList();
   }
 
   Future<List<Map<String, dynamic>>> getConversations(String userId) async {
-    final messages = await _storage.getMessages();
-    final userMessages = messages.where((m) =>
-      m['senderId'] == userId || m['receiverId'] == userId
-    ).toList();
+    final snapshot = await _messagesRef
+        .where('participants', arrayContains: userId)
+        .get();
 
     final conversations = <String, Map<String, dynamic>>{};
-    for (final msg in userMessages) {
-      final convId = msg['conversationId'] as String? ?? '';
+    for (final doc in snapshot.docs) {
+      final data = doc.data() as Map<String, dynamic>;
+      final convId = data['conversationId'] as String? ?? '';
       if (convId.isEmpty) continue;
 
-      final senderId = msg['senderId'] as String? ?? '';
-      final receiverId = msg['receiverId'] as String? ?? '';
+      final senderId = data['senderId'] as String? ?? '';
+      final receiverId = data['receiverId'] as String? ?? '';
       final otherUserId = senderId == userId ? receiverId : senderId;
       final otherUserName = senderId == userId
-          ? (msg['receiverName'] as String? ?? 'Unknown')
-          : (msg['senderName'] as String? ?? 'Unknown');
-      final petName = msg['petName'] as String? ?? '';
+          ? (data['receiverName'] as String? ?? 'Unknown')
+          : (data['senderName'] as String? ?? 'Unknown');
+      final petName = data['petName'] as String? ?? '';
 
       if (!conversations.containsKey(convId)) {
-        final content = msg['content'] as String? ?? '';
-        final hasImage = msg['imageBase64'] != null;
+        final content = data['content'] as String? ?? '';
+        final hasImage = data['imageBase64'] != null;
         conversations[convId] = {
           'conversationId': convId,
           'otherUserId': otherUserId,
           'otherUserName': otherUserName,
           'petName': petName,
           'lastMessage': content.isNotEmpty ? content : (hasImage ? 'Photo' : ''),
-          'lastTimestamp': msg['timestamp'] is String
-              ? DateTime.parse(msg['timestamp'] as String).millisecondsSinceEpoch
-              : 0,
+          'lastTimestamp': data['timestamp'] is Timestamp
+              ? (data['timestamp'] as Timestamp).millisecondsSinceEpoch
+              : (data['timestamp'] as int?) ?? 0,
           'unreadCount': 0,
         };
       }
@@ -84,11 +84,8 @@ class MessageService {
 
     try {
       final conversationId = _conversationId(userId, receiverId, petName);
-      final messageId = 'msg_${DateTime.now().millisecondsSinceEpoch}';
-      final now = DateTime.now();
-
       final message = Message(
-        id: messageId,
+        id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
         conversationId: conversationId,
         senderId: userId,
         senderName: senderName,
@@ -97,12 +94,10 @@ class MessageService {
         petName: petName,
         content: trimmedContent,
         imageBase64: hasImage ? imageBase64 : null,
-        timestamp: now,
+        timestamp: DateTime.now(),
       );
 
-      final messages = await _storage.getMessages();
-      messages.add(message.toMap());
-      await _storage.saveMessages(messages);
+      await _messagesRef.add(message.toMap());
 
       NotificationService.showMessageNotification(
         senderName: senderName,
@@ -119,6 +114,6 @@ class MessageService {
     String otherUserId,
     String petName,
   ) async {
-    // TODO: implement read receipts
+      // TODO: implement read receipts
   }
 }

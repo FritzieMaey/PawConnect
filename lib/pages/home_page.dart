@@ -5,7 +5,6 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../constants/colors.dart';
 import '../models/pet.dart';
 import '../services/pet_storage_service.dart';
-import '../services/auth_service.dart';
 import 'pet_list_page.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import 'all_pets_page.dart';
@@ -16,7 +15,6 @@ import 'settings_page.dart';
 import 'about_page.dart';
 import 'chat_list_page.dart';
 import 'pet_detail_page.dart';
-import 'admin_panel_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -30,11 +28,9 @@ class _HomePageState extends State<HomePage> {
   int selectedNavIndex = 0;
   final TextEditingController searchController = TextEditingController();
   final PetStorageService _petStorageService = PetStorageService();
-  final AuthService _authService = AuthService();
   List<Pet> _userPets = [];
   List<Pet> _filteredPets = [];
   bool _isSearching = false;
-  bool _isAdmin = false;
 
   // Add featured pets at the beginning
   final List<Pet> _featuredPets = [
@@ -93,16 +89,6 @@ class _HomePageState extends State<HomePage> {
     _loadUserPets();
     _filteredPets = [];
     searchController.addListener(_onSearchChanged);
-    _checkAdmin();
-  }
-
-  Future<void> _checkAdmin() async {
-    final user = await _authService.getCurrentUser();
-    if (mounted) {
-      setState(() {
-        _isAdmin = user?.isAdmin ?? false;
-      });
-    }
   }
 
   Future<void> _loadUserPets() async {
@@ -238,18 +224,6 @@ class _HomePageState extends State<HomePage> {
                 );
               },
             ),
-            if (_isAdmin)
-              ListTile(
-                leading: const Icon(Icons.admin_panel_settings, color: AppColors.primary),
-                title: const Text('Admin Panel'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const AdminPanelPage()),
-                  );
-                },
-              ),
             ListTile(
               leading: const Icon(Icons.settings, color: AppColors.primary),
               title: const Text('Settings'),

@@ -6,9 +6,7 @@ import '../models/pet.dart';
 import '../services/favorites_service.dart';
 import '../services/adoption_request_service.dart';
 import '../services/auth_service.dart';
-import '../services/pet_storage_service.dart';
 import 'chat_detail_page.dart';
-import 'pet_documents_page.dart';
 
 class PetDetailPage extends StatefulWidget {
   final String? petId;
@@ -49,12 +47,8 @@ class _PetDetailPageState extends State<PetDetailPage> {
   final FavoritesService _favoritesService = FavoritesService();
   final AdoptionRequestService _adoptionService = AdoptionRequestService();
   final AuthService _authService = AuthService();
-  final PetStorageService _petStorageService = PetStorageService();
 
   String? _currentUserId;
-  String _adoptionFee = '';
-  List<String> _customQuestions = [];
-  List<TextEditingController> _customAnswerControllers = [];
 
   bool get _isOwner =>
       widget.ownerId != null &&
@@ -77,15 +71,6 @@ class _PetDetailPageState extends State<PetDetailPage> {
       TextEditingController();
   final TextEditingController _bringHomeController = TextEditingController();
   final TextEditingController _whyAdoptController = TextEditingController();
-  final TextEditingController _petExperienceController = TextEditingController();
-  final TextEditingController _referenceController = TextEditingController();
-
-  // Extra fields
-  String _otherPets = '';
-  String _residenceType = '';
-  String _employmentStatus = '';
-  bool _agreedToContract = false;
-  bool _showContract = false;
 
   // Form key
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -119,25 +104,8 @@ class _PetDetailPageState extends State<PetDetailPage> {
     super.initState();
     _loadFavoriteStatus();
     _loadCurrentUser();
-    _loadPetData();
     if (widget.showAdoptionFormOnOpen) {
       _showAdoptionForm = true;
-    }
-  }
-
-  Future<void> _loadPetData() async {
-    final pets = await _petStorageService.getAllPets();
-    final pet = pets.firstWhere(
-      (p) => p['id'] == widget.petId,
-      orElse: () => <String, dynamic>{},
-    );
-    if (pet.isNotEmpty) {
-      _adoptionFee = pet['adoptionFee'] ?? '';
-      final questions = pet['customQuestions'];
-      if (questions is List) {
-        _customQuestions = questions.whereType<String>().toList();
-        _customAnswerControllers = _customQuestions.map((_) => TextEditingController()).toList();
-      }
     }
   }
 
@@ -160,11 +128,6 @@ class _PetDetailPageState extends State<PetDetailPage> {
     _householdTypeController.dispose();
     _bringHomeController.dispose();
     _whyAdoptController.dispose();
-    _petExperienceController.dispose();
-    _referenceController.dispose();
-    for (final c in _customAnswerControllers) {
-      c.dispose();
-    }
     super.dispose();
   }
 
@@ -297,25 +260,6 @@ class _PetDetailPageState extends State<PetDetailPage> {
                           ),
                         ],
                       ),
-                      if (_adoptionFee.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.green.shade200),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.monetization_on, color: Colors.green, size: 20),
-                              const SizedBox(width: 8),
-                              const Text('Adoption Fee: ', style: TextStyle(fontSize: 14, color: Colors.green, fontWeight: FontWeight.w600)),
-                              Text('₱$_adoptionFee', style: const TextStyle(fontSize: 14, color: Colors.green, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: 32),
                       // Foster Owner Section
                       const Text(
@@ -443,46 +387,6 @@ class _PetDetailPageState extends State<PetDetailPage> {
                           color: AppColors.darkText,
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      // Ownership Documents Section
-                      const Text(
-                        'Documents',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.darkText,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => PetDocumentsPage(
-                                  petId: widget.petId ?? '',
-                                  petName: widget.name,
-                                  isOwner: _isOwner,
-                                ),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.description, color: AppColors.primary),
-                          label: const Text(
-                            'View Ownership Documents',
-                            style: TextStyle(color: AppColors.darkText),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: Colors.grey.shade300),
-                            ),
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 40),
                       if (widget.isAdopted)
                         Container(
@@ -582,7 +486,7 @@ class _PetDetailPageState extends State<PetDetailPage> {
             padding: const EdgeInsets.only(top: 24),
             child: Container(
               width: MediaQuery.of(context).size.width * 0.9,
-              height: MediaQuery.of(context).size.height * 0.9,
+              height: MediaQuery.of(context).size.height * 0.82,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
@@ -669,221 +573,12 @@ class _PetDetailPageState extends State<PetDetailPage> {
                               'Write here:',
                               _whyAdoptController,
                             ),
-                            // Additional fields
-                            _buildDropdownFieldSimple(
-                              'Do you have other pets?',
-                              _otherPets.isEmpty ? null : _otherPets,
-                              ['Yes', 'No'],
-                              (v) { setState(() => _otherPets = v ?? ''); },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildDropdownFieldSimple(
-                              'Type of Residence',
-                              _residenceType.isEmpty ? null : _residenceType,
-                              ['Own', 'Rent', 'Living with Family', 'Other'],
-                              (v) { setState(() => _residenceType = v ?? ''); },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildDropdownFieldSimple(
-                              'Employment Status',
-                              _employmentStatus.isEmpty ? null : _employmentStatus,
-                              ['Employed Full-time', 'Employed Part-time', 'Self-employed', 'Student', 'Unemployed', 'Retired'],
-                              (v) { setState(() => _employmentStatus = v ?? ''); },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildTextAreaField(
-                              'Previous Pet Experience',
-                              'Tell us about your experience with pets:',
-                              _petExperienceController,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildTextField(
-                              'Reference (Veterinarian or Character Reference)',
-                              'Enter name and contact:',
-                              _referenceController,
-                            ),
-                            // Custom Questions from Owner
-                            if (_adoptionFee.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.shade50,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.monetization_on, color: Colors.green, size: 18),
-                                    const SizedBox(width: 8),
-                                    Text('Adoption Fee: ₱$_adoptionFee', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600, fontSize: 13)),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            if (_customQuestions.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Owner\'s Questions',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.darkText),
-                              ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'The pet owner would like you to answer:',
-                                style: TextStyle(fontSize: 12, color: Colors.grey),
-                              ),
-                              const SizedBox(height: 12),
-                              ...List.generate(_customQuestions.length, (i) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${i + 1}. ${_customQuestions[i]}',
-                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      TextFormField(
-                                        controller: _customAnswerControllers[i],
-                                        maxLines: 2,
-                                        decoration: InputDecoration(
-                                          hintText: 'Your answer...',
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        ),
-                                        validator: (v) {
-                                          if (v == null || v.trim().isEmpty) return 'Please answer this question';
-                                          return null;
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                            ],
                             const SizedBox(height: 24),
-                            // Adoption Contract Section
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.orange.shade200),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Row(
-                                    children: [
-                                      Icon(Icons.description, color: AppColors.primary, size: 20),
-                                      SizedBox(width: 8),
-                                      Text(
-                                        'Adoption Agreement Contract',
-                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.darkText),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                    'Please review the adoption agreement before submitting your request.',
-                                    style: TextStyle(fontSize: 12, color: Colors.black54),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: OutlinedButton.icon(
-                                      onPressed: () {
-                                        setState(() => _showContract = !_showContract);
-                                      },
-                                      icon: Icon(_showContract ? Icons.expand_less : Icons.expand_more),
-                                      label: Text(_showContract ? 'Hide Contract' : 'Read Full Contract'),
-                                    ),
-                                  ),
-                                  if (_showContract) ...[
-                                    const SizedBox(height: 12),
-                                    Container(
-                                      height: 250,
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: Colors.grey.shade300),
-                                      ),
-                                      child: SingleChildScrollView(
-                                        child: const Text(
-                                          'PAWCONNECT ADOPTION AGREEMENT\n\n'
-                                          'This Adoption Agreement ("Agreement") is entered into between the Pet Owner ("Owner") and the Adopter ("Adopter").\n\n'
-                                          '1. CARE STANDARDS: The Adopter agrees to provide the pet with proper food, water, shelter, veterinary care, exercise, and affection.\n\n'
-                                          '2. INDOOR LIVING: The Adopter agrees that the pet will primarily live indoors and be treated as a companion animal.\n\n'
-                                          '3. VETERINARY CARE: The Adopter agrees to provide regular veterinary care, including vaccinations and annual check-ups.\n\n'
-                                          '4. SPAY/NEUTER: If not already altered, the Adopter agrees to have the pet spayed or neutered within a reasonable timeframe.\n\n'
-                                          '5. NO RESALE: The Adopter agrees NOT to sell, trade, or give away the pet to any other person or organization.\n\n'
-                                          '6. RETURN POLICY: If the Adopter can no longer care for the pet, they agree to return it to the Owner or PawConnect rather than surrendering to a shelter.\n\n'
-                                          '7. HOME CHECK: The Adopter agrees to allow a home visit by the Owner or PawConnect representative if requested.\n\n'
-                                          '8. UPDATES: The Adopter agrees to provide periodic updates and photos of the pet to the Owner.\n\n'
-                                          '9. COMPLIANCE: The Adopter agrees to comply with all local laws regarding pet ownership, including licensing and leash laws.\n\n'
-                                          '10. BREACH: If the Adopter breaches any term of this Agreement, the Owner has the right to reclaim the pet.\n\n'
-                                          'By agreeing to this contract, you acknowledge that you have read, understood, and agree to all terms and conditions stated above.',
-                                          style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.darkText),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  Row(
-                                    children: [
-                                      Checkbox(
-                                        value: _agreedToContract,
-                                        onChanged: (v) {
-                                          setState(() => _agreedToContract = v ?? false);
-                                        },
-                                        activeColor: AppColors.primary,
-                                      ),
-                                      const Expanded(
-                                        child: Text(
-                                          'I have read and agree to the Adoption Agreement Contract',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            if (!_agreedToContract)
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.red.shade50,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.red.shade200),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Icon(Icons.warning, color: Colors.red, size: 20),
-                                    SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'You must agree to the adoption contract before submitting',
-                                        style: TextStyle(color: Colors.red, fontSize: 12),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            const SizedBox(height: 16),
                             SizedBox(
                               width: double.infinity,
                               height: 50,
                               child: ElevatedButton(
                                 onPressed: () async {
-                                  if (!_agreedToContract) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Please agree to the adoption contract first')),
-                                    );
-                                    return;
-                                  }
                                   if (_formKey.currentState!.validate()) {
                                     final currentUser = await _authService
                                         .getCurrentUser();
@@ -909,19 +604,6 @@ class _PetDetailPageState extends State<PetDetailPage> {
                                               _householdTypeController.text,
                                           bringHome: _bringHomeController.text,
                                           reason: _whyAdoptController.text,
-                                          otherPets: _otherPets,
-                                          residenceType: _residenceType,
-                                          petExperience: _petExperienceController.text,
-                                          employmentStatus: _employmentStatus,
-                                          reference: _referenceController.text,
-                                          agreedToContract: _agreedToContract,
-                                          adoptionFee: _adoptionFee,
-                                          customAnswers: _customQuestions.asMap().entries.map((entry) {
-                                            return {
-                                              'question': entry.value,
-                                              'answer': _customAnswerControllers[entry.key].text,
-                                            };
-                                          }).toList(),
                                         );
 
                                     if (result['success']) {
@@ -952,7 +634,7 @@ class _PetDetailPageState extends State<PetDetailPage> {
                                   ),
                                 ),
                                 child: const Text(
-                                  'Submit Adoption Request',
+                                  'Submit Request',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
@@ -1120,59 +802,6 @@ class _PetDetailPageState extends State<PetDetailPage> {
     );
   }
 
-  Widget _buildDropdownFieldSimple(
-    String label,
-    String? currentValue,
-    List<String> options,
-    ValueChanged<String?> onChanged,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onTap: () {
-            showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text('Select $label'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: options.map((option) => ListTile(
-                    title: Text(option),
-                    trailing: currentValue == option ? const Icon(Icons.check, color: AppColors.primary) : null,
-                    onTap: () {
-                      onChanged(option);
-                      Navigator.pop(context);
-                    },
-                  )).toList(),
-                ),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  currentValue ?? 'Select...',
-                  style: TextStyle(color: currentValue != null ? Colors.black : Colors.grey),
-                ),
-                const Icon(Icons.arrow_drop_down),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildTextAreaField(
     String label,
     String placeholder,
@@ -1241,12 +870,12 @@ class _PetDetailPageState extends State<PetDetailPage> {
 
   Widget _buildPetImage(String image) {
     if (image.isNotEmpty && image.startsWith('assets/')) {
-      return Image.asset(image, fit: BoxFit.cover, width: double.infinity, height: double.infinity);
+      return Image.asset(image, fit: BoxFit.cover);
     }
     if (image.isNotEmpty) {
       try {
         final Uint8List bytes = base64Decode(image);
-        return Image.memory(bytes, fit: BoxFit.cover, width: double.infinity, height: double.infinity);
+        return Image.memory(bytes, fit: BoxFit.cover);
       } catch (_) {}
     }
     return Container(

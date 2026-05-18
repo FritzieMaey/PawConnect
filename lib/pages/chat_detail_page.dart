@@ -6,7 +6,6 @@ import '../constants/colors.dart';
 import '../models/message.dart';
 import '../services/auth_service.dart';
 import '../services/message_service.dart';
-import '../services/image_utils.dart';
 
 class ChatDetailPage extends StatefulWidget {
   final String otherUserId;
@@ -112,15 +111,15 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
   Future<void> _pickImage() async {
     final file = await _imagePicker.pickImage(
       source: ImageSource.gallery,
+      imageQuality: 60,
+      maxWidth: 1280,
     );
     if (file == null) return;
 
     final bytes = await file.readAsBytes();
     if (!mounted) return;
-    final encoded = await ImageUtils.encodeResizedBase64(bytes, maxWidth: 400);
-    if (!mounted) return;
     setState(() {
-      _selectedImageBase64 = encoded;
+      _selectedImageBase64 = base64Encode(bytes);
     });
   }
 

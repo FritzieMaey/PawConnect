@@ -34,19 +34,11 @@ class Message {
       'petName': petName,
       'content': content,
       'imageBase64': imageBase64,
-      'timestamp': timestamp.toIso8601String(),
+      'timestamp': timestamp.millisecondsSinceEpoch,
     };
   }
 
   factory Message.fromMap(Map<String, dynamic> map) {
-    DateTime parsedTimestamp;
-    if (map['timestamp'] is String) {
-      parsedTimestamp = DateTime.tryParse(map['timestamp'] as String) ?? DateTime.now();
-    } else if (map['timestamp'] is int) {
-      parsedTimestamp = DateTime.fromMillisecondsSinceEpoch(map['timestamp'] as int);
-    } else {
-      parsedTimestamp = DateTime.now();
-    }
     return Message(
       id: map['id'] is String ? map['id'] as String : '',
       conversationId: map['conversationId'] is String ? map['conversationId'] as String : '',
@@ -57,7 +49,9 @@ class Message {
       petName: map['petName'] is String ? map['petName'] as String : '',
       content: map['content'] is String ? map['content'] as String : '',
       imageBase64: map['imageBase64'] is String ? map['imageBase64'] as String : null,
-      timestamp: parsedTimestamp,
+      timestamp: map['timestamp'] is int
+          ? DateTime.fromMillisecondsSinceEpoch(map['timestamp'] as int)
+          : DateTime.now(),
     );
   }
 }

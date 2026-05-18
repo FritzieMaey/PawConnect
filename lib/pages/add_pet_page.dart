@@ -5,7 +5,6 @@ import 'package:image_picker/image_picker.dart';
 import '../constants/colors.dart';
 import '../services/pet_storage_service.dart';
 import '../services/auth_service.dart';
-import '../services/image_utils.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/custom_button.dart';
 
@@ -30,10 +29,6 @@ class _AddPetPageState extends State<AddPetPage> {
   String _selectedGender = 'Male';
   String? _selectedImageBase64;
   bool isLoading = false;
-  final List<Map<String, String>> _documents = [];
-  final List<String> _customQuestions = [];
-  final TextEditingController _feeController = TextEditingController();
-  final TextEditingController _questionController = TextEditingController();
 
   final List<String> _categories = ['Dog', 'Cat', 'Bird', 'Rabbit'];
   final List<String> _genders = ['Male', 'Female'];
@@ -44,8 +39,6 @@ class _AddPetPageState extends State<AddPetPage> {
     _breedController.dispose();
     _ageController.dispose();
     _descriptionController.dispose();
-    _feeController.dispose();
-    _questionController.dispose();
     super.dispose();
   }
 
@@ -82,9 +75,6 @@ class _AddPetPageState extends State<AddPetPage> {
           ? null
           : _descriptionController.text.trim(),
       image: _selectedImageBase64 ?? 'assets/images/Gohan.jpg',
-      documents: _documents.isEmpty ? null : _documents,
-      adoptionFee: _feeController.text.trim().isEmpty ? null : _feeController.text.trim(),
-      customQuestions: _customQuestions.isEmpty ? null : _customQuestions,
     );
 
     if (!mounted) return;
@@ -102,65 +92,17 @@ class _AddPetPageState extends State<AddPetPage> {
     }
   }
 
-  Future<void> _pickDocument() async {
-    final file = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    final encoded = await ImageUtils.encodeResizedBase64(bytes, maxWidth: 600);
-    if (!mounted) return;
-    final nameController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Document Name'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(
-            hintText: 'e.g. Vaccination Record, Proof of Ownership',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              if (nameController.text.trim().isNotEmpty) {
-                setState(() {
-                  _documents.add({
-                    'name': nameController.text.trim(),
-                    'data': encoded,
-                  });
-                });
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _removeDocument(int index) {
-    setState(() {
-      _documents.removeAt(index);
-    });
-  }
-
   Future<void> _pickPetImage() async {
     final file = await _imagePicker.pickImage(
       source: ImageSource.gallery,
+      imageQuality: 70,
+      maxWidth: 1600,
     );
     if (file == null) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
-    final encoded = await ImageUtils.encodeResizedBase64(bytes, maxWidth: 400);
-    if (!mounted) return;
     setState(() {
-      _selectedImageBase64 = encoded;
+      _selectedImageBase64 = base64Encode(bytes);
     });
   }
 
@@ -391,146 +333,6 @@ class _AddPetPageState extends State<AddPetPage> {
                     borderSide: BorderSide(color: Colors.grey.shade300),
                   ),
                   contentPadding: const EdgeInsets.all(16),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Adoption Details',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.darkText),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _feeController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  hintText: 'Adoption Fee (optional, e.g. 500)',
-                  prefixText: '₱ ',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  contentPadding: const EdgeInsets.all(16),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Questions for Applicants (optional)',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkText),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Add questions you want potential adopters to answer',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-              const SizedBox(height: 8),
-              ..._customQuestions.asMap().entries.map((entry) {
-                final i = entry.key;
-                final q = entry.value;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.help_outline, color: AppColors.primary, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(q, style: const TextStyle(fontSize: 13))),
-                      IconButton(
-                        icon: const Icon(Icons.close, color: Colors.red, size: 16),
-                        onPressed: () {
-                          setState(() => _customQuestions.removeAt(i));
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _questionController,
-                      decoration: InputDecoration(
-                        hintText: 'e.g. How many hours will the pet be alone?',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        filled: true,
-                        fillColor: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: Icon(Icons.add_circle, color: AppColors.primary, size: 28),
-                    onPressed: () {
-                      final text = _questionController.text.trim();
-                      if (text.isNotEmpty) {
-                        setState(() {
-                          _customQuestions.add(text);
-                          _questionController.clear();
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Ownership Documents',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.darkText),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Upload proof of ownership, vaccination records, etc.',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-              const SizedBox(height: 12),
-              ..._documents.asMap().entries.map((entry) {
-                final i = entry.key;
-                final doc = entry.value;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.description, color: AppColors.primary, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(doc['name'] ?? '', style: const TextStyle(fontSize: 13)),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, color: Colors.red, size: 18),
-                        onPressed: () => _removeDocument(i),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _pickDocument,
-                icon: const Icon(Icons.upload_file, size: 18),
-                label: const Text('Add Document'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               const SizedBox(height: 32),

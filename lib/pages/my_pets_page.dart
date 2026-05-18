@@ -4,13 +4,11 @@ import 'dart:typed_data';
 import '../constants/colors.dart';
 import '../services/pet_storage_service.dart';
 import '../services/auth_service.dart';
-import '../services/adoption_request_service.dart';
 import '../models/user.dart' as app_user;
 import '../models/pet.dart';
 import 'pet_detail_page.dart';
 import 'add_pet_page.dart';
 import 'adoption_requests_page.dart';
-import 'pet_documents_page.dart';
 
 class MyPetsPage extends StatefulWidget {
   const MyPetsPage({super.key});
@@ -22,10 +20,8 @@ class MyPetsPage extends StatefulWidget {
 class _MyPetsPageState extends State<MyPetsPage> {
   final _petStorageService = PetStorageService();
   final _authService = AuthService();
-  final AdoptionRequestService _adoptionService = AdoptionRequestService();
   List<Map<String, dynamic>> _myPets = [];
   bool isLoading = true;
-  int _pendingCount = 0;
   app_user.User? _currentUser;
 
   @override
@@ -45,12 +41,9 @@ class _MyPetsPageState extends State<MyPetsPage> {
 
     _currentUser = user;
     final pets = await _petStorageService.getUserPets(user.id);
-    final requests = await _adoptionService.getRequestsForOwner(user.id);
-    final pending = requests.where((r) => r['status'] == 'Pending').length;
 
     setState(() {
       _myPets = pets;
-      _pendingCount = pending;
       isLoading = false;
     });
   }
@@ -136,39 +129,17 @@ class _MyPetsPageState extends State<MyPetsPage> {
         ),
         title: const Text('My Pet Listings'),
         actions: [
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.mail_outline),
-                tooltip: 'Adoption Requests',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AdoptionRequestsPage(),
-                    ),
-                  ).then((_) => _loadMyPets());
-                },
-              ),
-              if (_pendingCount > 0)
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                    child: Text(
-                      '$_pendingCount',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+          IconButton(
+            icon: const Icon(Icons.mail_outline),
+            tooltip: 'Adoption Requests',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AdoptionRequestsPage(),
                 ),
-            ],
+              );
+            },
           ),
           IconButton(
             icon: const Icon(Icons.add),
@@ -344,29 +315,12 @@ class _MyPetsPageState extends State<MyPetsPage> {
               Column(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.description, color: Colors.brown),
-                    tooltip: 'Documents',
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PetDocumentsPage(
-                            petId: pet['id'] ?? '',
-                            petName: pet['name'] ?? '',
-                            isOwner: true,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  IconButton(
                     icon: const Icon(Icons.edit, color: AppColors.primary),
-                    onPressed: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const AddPetPage()),
+                    onPressed: () {
+                      // TODO: Implement edit
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Edit coming soon')),
                       );
-                      _loadMyPets();
                     },
                   ),
                   IconButton(

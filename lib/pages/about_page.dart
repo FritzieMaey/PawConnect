@@ -164,6 +164,7 @@ class AboutPage extends StatelessWidget {
                         MaterialPageRoute(builder: (_) => const PrivacyPage()),
                       );
                     }),
+
                   ],
                 ),
               ),
@@ -213,12 +214,7 @@ class AboutPage extends StatelessWidget {
     );
   }
 
-  Widget _buildContactItem(
-    BuildContext context,
-    IconData icon,
-    String text,
-    bool isClickable,
-  ) {
+  Widget _buildContactItem(BuildContext context, IconData icon, String text, bool isClickable) {
     final Widget row = Row(
       children: [
         Icon(icon, size: 20, color: AppColors.primary),
@@ -233,7 +229,10 @@ class AboutPage extends StatelessWidget {
     );
 
     if (isClickable) {
-      return InkWell(onTap: () => _launchUrl(context, 'tel:$text'), child: row);
+      return InkWell(
+        onTap: () => _launchUrl(context, 'tel:$text'),
+        child: row,
+      );
     }
     return row;
   }

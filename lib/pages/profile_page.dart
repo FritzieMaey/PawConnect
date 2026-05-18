@@ -6,7 +6,6 @@ import '../widgets/custom_text_field.dart';
 import '../widgets/custom_button.dart';
 import 'chat_list_page.dart';
 import 'login_page.dart';
-import 'my_adoption_requests_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -42,7 +41,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadUserData() async {
     final userData = await _authService.getCurrentUser();
-    if (!mounted) return;
     setState(() {
       _user = userData;
       nameController.text = userData?.name ?? '';
@@ -125,28 +123,27 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _handleDelete() {
-    final navigator = Navigator.of(context);
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (context) => AlertDialog(
         title: const Text('Delete Account'),
         content: const Text(
           'Are you sure you want to delete your account? This action cannot be undone.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(dialogContext);
+              Navigator.pop(context);
               setState(() => isLoading = true);
               final result = await _authService.deleteAccount(_user!.id);
               setState(() => isLoading = false);
               if (result['success']) {
                 if (mounted) {
-                  navigator.pushAndRemoveUntil(
+                  Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const LoginPage()),
                     (route) => false,
                   );
@@ -286,25 +283,6 @@ class _ProfilePageState extends State<ProfilePage> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 14, color: Colors.grey),
             ),
-            if (_user?.isAdmin == true) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.primary),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.admin_panel_settings, color: AppColors.primary, size: 16),
-                    SizedBox(width: 6),
-                    Text('Admin', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ],
             const SizedBox(height: 40),
             if (isEditing) ...[
               CustomTextField(controller: nameController, hintText: 'Name'),
@@ -354,18 +332,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 '${_user?.createdAt.day}/${_user?.createdAt.month}/${_user?.createdAt.year}',
               ),
               const SizedBox(height: 40),
-              CustomButton(
-                text: 'My Adoption Requests',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MyAdoptionRequestsPage(),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
               CustomButton(
                 text: 'Messages',
                 onPressed: () {

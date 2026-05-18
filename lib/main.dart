@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'constants/colors.dart';
 import 'pages/login_page.dart';
 import 'pages/settings_page.dart';
@@ -8,6 +9,7 @@ import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   await NotificationService.initialize();
   runApp(const MyApp());
 }

@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 DateTime _parseDateTime(dynamic value) {
-  if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
+  if (value is Timestamp) return value.toDate();
   if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
   return DateTime.now();
 }
@@ -10,7 +12,6 @@ class User {
   final String name;
   final String? phone;
   final String? address;
-  final String role;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -20,12 +21,9 @@ class User {
     required this.name,
     this.phone,
     this.address,
-    this.role = 'user',
     required this.createdAt,
     this.updatedAt,
   });
-
-  bool get isAdmin => role == 'admin';
 
   factory User.fromMap(Map<String, dynamic> map, String id) {
     return User(
@@ -34,7 +32,6 @@ class User {
       name: map['name'] is String ? map['name'] as String : '',
       phone: map['phone'] is String ? map['phone'] as String : null,
       address: map['address'] is String ? map['address'] as String : null,
-      role: map['role'] is String ? map['role'] as String : 'user',
       createdAt: _parseDateTime(map['createdAt']),
       updatedAt: map['updatedAt'] != null
           ? _parseDateTime(map['updatedAt'])
@@ -48,7 +45,6 @@ class User {
       'name': name,
       'phone': phone,
       'address': address,
-      'role': role,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
     };
@@ -60,7 +56,6 @@ class User {
     String? name,
     String? phone,
     String? address,
-    String? role,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -70,7 +65,6 @@ class User {
       name: name ?? this.name,
       phone: phone ?? this.phone,
       address: address ?? this.address,
-      role: role ?? this.role,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
